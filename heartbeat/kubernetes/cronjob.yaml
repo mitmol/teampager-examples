@@ -1,0 +1,41 @@
+# Heartbeat from a Kubernetes CronJob: ping TeamPager after the job succeeds.
+#
+# Create the heartbeat in TeamPager first (Organization -> Integrations ->
+# Heartbeats -> Add a heartbeat). Here: Every 1 hour, Grace 15 minutes.
+#
+# Store the URL in a Secret, not in this file:
+#   kubectl create secret generic teampager-heartbeat \
+#     --from-literal=url='https://hooks.teampager.io/heartbeat?k=YOUR_HEARTBEAT_TOKEN'
+#
+# Guide: https://www.teampager.io/opsgenie-heartbeats?utm_source=github&utm_medium=examples
+
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: hourly-report
+spec:
+  schedule: "0 * * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: job
+              # Your job's image. It needs curl (or swap in wget / your language's HTTP client).
+              image: your-registry/hourly-report:latest
+              env:
+                - name: TEAMPAGER_HEARTBEAT
+                  valueFrom:
+                    secretKeyRef:
+                      name: teampager-heartbeat
+                      key: url
+              command: ["/bin/sh", "-c"]
+              # Ping only if the job exits 0 (`&&`). A failing or stuck job goes
+              # quiet, and TeamPager pages the board after Every + Grace.
+              args:
+                - >-
+                  /app/run-report &&
+                  curl -fsS -m 10 --retry 3 "$TEAMPAGER_HEARTBEAT" > /dev/null

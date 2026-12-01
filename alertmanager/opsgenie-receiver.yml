@@ -1,0 +1,56 @@
+# Prometheus Alertmanager -> TeamPager, through the Opsgenie-compatible address.
+#
+# Already using opsgenie_configs? Keep your receiver, routes, inhibitions and
+# templates. Only two lines change: api_url and api_key.
+#
+# Both values are in TeamPager under Organization -> Integrations -> Opsgenie API,
+# with your org id already filled in. Only an owner can show the key.
+#
+# Guide: https://www.teampager.io/alertmanager-opsgenie?utm_source=github&utm_medium=examples
+
+# Set globally instead? Then change these two and every Opsgenie receiver follows:
+# global:
+#   opsgenie_api_url: https://hooks.teampager.io/opsgenie/YOUR_ORG_ID/
+#   opsgenie_api_key: YOUR_INGEST_SECRET
+
+route:
+  receiver: on-call
+
+receivers:
+  - name: on-call
+    opsgenie_configs:
+      # Changed. Alertmanager adds /v2/alerts itself: keep the trailing slash.
+      # For a specific board: https://hooks.teampager.io/opsgenie/YOUR_ORG_ID/boards/YOUR_BOARD_ID/
+      # Without a board, pages go to your oldest board.
+      - api_url: https://hooks.teampager.io/opsgenie/YOUR_ORG_ID/
+        # Changed. Your organization's webhook key. Keeping secrets in files?
+        # Use api_key_file: /etc/alertmanager/teampager-key instead.
+        api_key: YOUR_INGEST_SECRET
+
+        # Unchanged. The message becomes the page title (and what a phone call reads out).
+        message: '{{ .CommonLabels.alertname }} on {{ .CommonLabels.instance }}'
+
+        # Accepted and kept with the page. Priority doesn't change who is paged.
+        priority: P2
+        tags: 'prod,db'
+
+        # send_resolved defaults to true: leave it on. When the alert resolves,
+        # the page resolves and the escalation chain stops.
+        # send_resolved: true
+
+        # responders, update_alerts and notes are accepted and ignored:
+        # the board's rota and escalation chain decide who is paged.
+
+# Reload after editing:
+#   curl -X POST http://localhost:9093/-/reload    (or send SIGHUP)
+#
+# Test without Prometheus: post an alert straight to Alertmanager.
+#   curl -XPOST http://localhost:9093/api/v2/alerts \
+#     -H 'Content-Type: application/json' \
+#     -d '[{"labels":{"alertname":"TeamPagerTest","instance":"test-1"}}]'
+# After group_wait (30 s by default) the page shows up in Alerts.
+# Resolve it by sending the same alert with an endsAt in the past:
+#   curl -XPOST http://localhost:9093/api/v2/alerts \
+#     -H 'Content-Type: application/json' \
+#     -d '[{"labels":{"alertname":"TeamPagerTest","instance":"test-1"},"endsAt":"2020-01-01T00:00:00Z"}]'
+# A 401 in Alertmanager's logs means the key is wrong or was rotated.

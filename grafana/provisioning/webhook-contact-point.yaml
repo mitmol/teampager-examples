@@ -1,0 +1,47 @@
+# Grafana Alerting -> TeamPager, with a webhook contact point.
+#
+# This is Grafana Alerting's webhook, not Prometheus Alertmanager. You template
+# the title (summary) and the dedup key (dedupKey) in a Custom Payload
+# (Grafana 12+): TeamPager doesn't parse Grafana's default JSON body.
+#
+# With an Opsgenie contact point already in place, opsgenie-contact-point.yaml
+# is the shorter path, and only the Opsgenie format resolves pages from the source.
+#
+# The same recipe, with your address filled in, is in TeamPager under
+# Organization -> Integrations -> Grafana Alerting.
+#
+# Help: https://www.teampager.io/help?utm_source=github&utm_medium=examples
+
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: teampager
+    receivers:
+      - uid: teampager
+        type: webhook
+        # "Disable resolved message": must stay on. A resolved POST with the
+        # same dedupKey would page the first person again.
+        disableResolveMessage: true
+        settings:
+          # For a specific board, add ?scheduleId=YOUR_BOARD_ID.
+          # Without one, pages go to your oldest board.
+          url: "https://hooks.teampager.io/webhooks/YOUR_ORG_ID"
+          httpMethod: POST
+
+          # Authentication: Header Scheme "Bearer", Credentials = the webhook key.
+          # No Bearer field in your Grafana? Add an extra header instead:
+          #   X-Webhook-Key: YOUR_INGEST_SECRET
+          authorization_scheme: Bearer
+          authorization_credentials: "YOUR_INGEST_SECRET"
+
+          # Custom Payload: the template must print JSON. printf "%q" quotes the
+          # values (GroupKey often contains double quotes).
+          payload:
+            template: |
+              {
+                "summary": {{ printf "%q" (or .CommonAnnotations.summary .CommonLabels.alertname "alert") }},
+                "dedupKey": {{ printf "%q" .GroupKey }}
+              }
+
+# A good POST returns 202; a bad key returns 401.

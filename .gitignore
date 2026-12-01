@@ -1,0 +1,7 @@
+# Never commit real values. Keep local copies with your secrets here.
+*.local.*
+*.tfvars
+.terraform/
+.terraform.lock.hcl
+terraform.tfstate*
+.env

@@ -1,0 +1,29 @@
+# Prometheus Alertmanager: run Opsgenie and TeamPager side by side.
+#
+# Keep Opsgenie as it is and add a second receiver. `continue: true` lets one
+# alert reach both. Remove the old route once you trust the new one.
+# Tell your on-call people they'll be paged twice for a while, once by each tool.
+#
+# Guide: https://www.teampager.io/alertmanager-opsgenie?utm_source=github&utm_medium=examples
+
+route:
+  receiver: opsgenie
+  routes:
+    - receiver: teampager
+      matchers: ['severity=~"critical|warning"']
+      continue: true          # keep matching, so the next route gets it too
+    - receiver: opsgenie
+      matchers: ['severity=~"critical|warning"']
+
+receivers:
+  # Your existing receiver, unchanged.
+  - name: opsgenie
+    opsgenie_configs:
+      - api_key: YOUR_OPSGENIE_API_KEY
+
+  # TeamPager: the same Opsgenie format, a different address and key
+  # (Organization -> Integrations -> Opsgenie API).
+  - name: teampager
+    opsgenie_configs:
+      - api_url: https://hooks.teampager.io/opsgenie/YOUR_ORG_ID/
+        api_key: YOUR_INGEST_SECRET

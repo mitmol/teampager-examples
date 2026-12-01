@@ -1,0 +1,41 @@
+# Grafana Alerting -> TeamPager, through Grafana's Opsgenie integration.
+#
+# File provisioning: put this file in Grafana's provisioning/alerting/ folder and
+# restart Grafana (or reload provisioning). Prefer the UI? See ../README.md.
+#
+# Only two values differ from an Opsgenie contact point: apiUrl and apiKey.
+# Both are in TeamPager under Organization -> Integrations -> Opsgenie API
+# (only an owner can show the key).
+#
+# Guide: https://www.teampager.io/grafana-opsgenie?utm_source=github&utm_medium=examples
+
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: TeamPager
+    receivers:
+      - uid: teampager-opsgenie
+        type: opsgenie
+        settings:
+          # "Alert API URL" in the UI. Keep /v2/alerts at the end: Grafana posts
+          # to the URL exactly as written. A 404 on Test means it's missing or the
+          # org id is wrong.
+          # For a specific board:
+          #   https://hooks.teampager.io/opsgenie/YOUR_ORG_ID/boards/YOUR_BOARD_ID/v2/alerts
+          # Without a board, pages go to your oldest board.
+          apiUrl: https://hooks.teampager.io/opsgenie/YOUR_ORG_ID/v2/alerts
+
+          # "API key" in the UI: your organization's webhook key.
+          # A 401 on Test means the key is wrong or was rotated.
+          # Grafana also expands $__env{VAR} here, e.g. $__env{TEAMPAGER_INGEST_SECRET}.
+          apiKey: YOUR_INGEST_SECRET
+
+          # "Auto close incidents": leave it on. When the alert clears, the page
+          # resolves and the escalation chain stops.
+          autoClose: true
+
+          # Priority and tags travel with the page; they don't change who is paged.
+          # Responders are ignored: the board's rota and chain decide.
+        # Leave resolved messages on, or auto close can't resolve the page.
+        disableResolveMessage: false

@@ -1,0 +1,27 @@
+# Heartbeat from systemd: run the job, then ping TeamPager if it succeeded.
+# Install with backup.timer:
+#   sudo cp backup.service backup.timer /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now backup.timer
+#
+# Guide: https://www.teampager.io/opsgenie-heartbeats?utm_source=github&utm_medium=examples
+
+[Unit]
+Description=Nightly backup (pings TeamPager on success)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+
+# The heartbeat URL from TeamPager (Organization -> Integrations -> Heartbeats).
+# Keep it out of the unit file: put this line in /etc/teampager/backup.env
+# (chmod 600) and it stays out of `systemctl show`.
+#   TEAMPAGER_HEARTBEAT=https://hooks.teampager.io/heartbeat?k=YOUR_HEARTBEAT_TOKEN
+EnvironmentFile=/etc/teampager/backup.env
+
+# The job itself.
+ExecStart=/usr/local/bin/backup.sh
+
+# Runs only if ExecStart exited 0. A failed backup sends no ping: when
+# Every + Grace pass without one, TeamPager pages the board.
+ExecStartPost=/usr/bin/curl -fsS -m 10 --retry 3 -o /dev/null ${TEAMPAGER_HEARTBEAT}

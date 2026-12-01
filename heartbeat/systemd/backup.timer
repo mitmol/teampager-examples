@@ -1,0 +1,15 @@
+# Starts backup.service every night at 02:30.
+# In TeamPager, set the heartbeat to Every 1 day, Grace 1 hour (or more than
+# RandomizedDelaySec plus the job's usual run time).
+
+[Unit]
+Description=Nightly backup timer
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+RandomizedDelaySec=5min
+# Run a missed backup at boot if the machine was off at 02:30.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

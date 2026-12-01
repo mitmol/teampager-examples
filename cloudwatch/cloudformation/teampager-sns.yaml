@@ -1,0 +1,68 @@
+# Amazon CloudWatch alarm -> SNS topic -> TeamPager, in CloudFormation.
+#
+# Before you deploy: in TeamPager, open Organization -> Integrations -> CloudWatch,
+# turn on the Webhook URL, show the token and copy the HTTPS endpoint. SNS can't
+# send a header, so the token is in the URL (query k= only).
+#
+# Deploy in the alarm's region:
+#   aws cloudformation deploy --stack-name teampager-alerts \
+#     --template-file teampager-sns.yaml \
+#     --parameter-overrides \
+#       TeamPagerEndpoint='https://hooks.teampager.io/webhooks/YOUR_ORG_ID?k=YOUR_URL_TOKEN' \
+#       InstanceId=i-0123456789abcdef0
+#
+# Guide: https://www.teampager.io/cloudwatch-alarm-phone-call?utm_source=github&utm_medium=examples
+
+AWSTemplateFormatVersion: "2010-09-09"
+Description: CloudWatch alarm that pages TeamPager through an SNS topic.
+
+Parameters:
+  TeamPagerEndpoint:
+    Type: String
+    NoEcho: true   # anyone with this URL can page your team
+    AllowedPattern: "^https://.+"
+    Description: HTTPS endpoint from TeamPager (Organization -> Integrations -> CloudWatch).
+  InstanceId:
+    Type: AWS::EC2::Instance::Id
+    Description: The EC2 instance this example alarm watches. Replace the alarm with your own metric.
+
+Resources:
+  # A standard SNS topic (not FIFO).
+  TeamPagerTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: teampager
+
+  # HTTPS subscription. TeamPager confirms it by itself; it reads Confirmed in
+  # the SNS console within seconds. The confirmation is not a page.
+  TeamPagerSubscription:
+    Type: AWS::SNS::Subscription
+    Properties:
+      TopicArn: !Ref TeamPagerTopic
+      Protocol: https
+      Endpoint: !Ref TeamPagerEndpoint
+
+  # The alarm name becomes the page title: the words a phone call reads out.
+  CpuHighAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: High CPU on web-1
+      Namespace: AWS/EC2
+      MetricName: CPUUtilization
+      Dimensions:
+        - Name: InstanceId
+          Value: !Ref InstanceId
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 2
+      Threshold: 90
+      ComparisonOperator: GreaterThanThreshold
+      # Notify in the ALARM state only. OK and insufficient-data notices are
+      # ignored: an alarm going back to OK doesn't close the page.
+      AlarmActions:
+        - !Ref TeamPagerTopic
+
+Outputs:
+  TopicArn:
+    Description: Point your other alarms at this topic.
+    Value: !Ref TeamPagerTopic

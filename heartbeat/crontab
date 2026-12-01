@@ -1,0 +1,24 @@
+# Heartbeat from cron: ping TeamPager when the job succeeds.
+#
+# Create the heartbeat in TeamPager first: Organization -> Integrations ->
+# Heartbeats -> Add a heartbeat (owners only). Name, Every (1 minute to 7 days),
+# Grace (1 minute to 24 hours) and the board to page. Copy the URL: it's shown once.
+#
+# If no ping arrives by last ping + Every + Grace, the heartbeat turns
+# "Down — paged" and the board's escalation chain starts. One page per silence.
+#
+# The URL is the secret: no header, no API key. Keep it out of shared crontabs
+# and repositories; Rotate URL in TeamPager gives a new one.
+#
+# Guide: https://www.teampager.io/opsgenie-heartbeats?utm_source=github&utm_medium=examples
+
+# The URL from TeamPager (replace YOUR_HEARTBEAT_TOKEN with the whole token).
+TEAMPAGER_HEARTBEAT=https://hooks.teampager.io/heartbeat?k=YOUR_HEARTBEAT_TOKEN
+
+# Nightly backup at 02:30. In TeamPager: Every 1 day, Grace 1 hour.
+# `&&` pings only if the backup exits 0, so a failing backup goes quiet and pages.
+# -f fails on HTTP errors, -m 10 caps the wait, --retry 3 rides out a network blip.
+30 2 * * * /usr/local/bin/backup.sh && curl -fsS -m 10 --retry 3 "$TEAMPAGER_HEARTBEAT" > /dev/null
+
+# GET, POST or HEAD all count as a ping. The answer is 200 {"ok":true};
+# a wrong or missing token gets 401.
